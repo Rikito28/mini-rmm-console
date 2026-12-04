@@ -1,0 +1,13 @@
+# Server & Web API
+fastapi
+uvicorn[standard]
+
+# Endpoint Agent & System Telemetry
+psutil
+requests
+
+# Environment & Configuration
+python-dotenv
+
+# AI Log Interpreter
+google-genai
