@@ -9,7 +9,7 @@ DB_PATH = BASE_DIR / "rmm.db"
 
 def get_connection(db_path: Path | str = DB_PATH) -> sqlite3.Connection:
     """Create and return a SQLite connection with Row factory and foreign keys enabled."""
-    conn = sqlite3.connect(str(db_path))
+    conn = sqlite3.connect(str(db_path), timeout=10.0, check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON;")
     return conn
