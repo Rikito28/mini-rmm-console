@@ -31,6 +31,8 @@ Dalam operasional IT skala menengah hingga besar, teknisi tidak dapat memeriksa 
 | (Laptop/OS) |       | (VM/Device) |
 +-------------+       +-------------+
 
+
+
 ```
 
 ## ✨ Daftar Fitur Lengkap
@@ -110,6 +112,8 @@ Mini Remote Monitoring & Management (RMM) Console/
 ├── requirements.txt         # Daftar dependensi Python
 └── README.md                # Dokumentasi arsitektur & panduan penggunaan
 
+
+
 ```
 
 ## 🗄️ Skema Database SQLite (`server/rmm.db`)
@@ -154,6 +158,8 @@ python -m venv venv
 .\venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 
+
+
 ```
 
 *(Catatan: Jika muncul galat `ExecutionPolicy` saat mengaktifkan `venv`, jalankan `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process` terlebih dahulu. Pastikan awalan `(venv)` muncul di baris prompt terminal).*
@@ -164,6 +170,8 @@ pip install -r requirements.txt
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
+
+
 
 ```
 
@@ -177,6 +185,8 @@ Kunci ini Anda buat sendiri secara acak sebagai token keamanan komunikasi antara
 
 ```
 python -c "import secrets; print(secrets.token_hex(32))"
+
+
 
 ```
 
@@ -203,12 +213,16 @@ Salin berkas templat `.env.example` menjadi berkas `.env` di direktori utama pro
 ```
 Copy-Item .env.example .env
 
+
+
 ```
 
 **Linux / macOS:**
 
 ```
 cp .env.example .env
+
+
 
 ```
 
@@ -224,6 +238,8 @@ RMM_API_KEY=tempel_hasil_token_acak_64_karakter_di_sini
 # Kunci API dari Google AI Studio untuk fitur AI Log Interpreter
 GEMINI_API_KEY=AIzaSy_tempel_kunci_gemini_api_anda_di_sini
 
+
+
 ```
 
 ### 5. Jalankan Central RMM Server
@@ -232,6 +248,8 @@ Pastikan virtual environment (`venv`) sudah aktif, lalu jalankan server pusat:
 
 ```
 python -m uvicorn server.main:app --host 127.0.0.1 --port 8000 --reload
+
+
 
 ```
 
@@ -243,6 +261,8 @@ Buka terminal kedua dengan hak akses **Administrator** (Windows) atau `sudo` (Li
 
 ```
 python agent/agent.py
+
+
 
 ```
 
@@ -263,6 +283,8 @@ Agar skrip agen tidak memenuhi bilah tugas (*taskbar*) pengguna klien dan tidak 
    Register-ScheduledTask -TaskName "MiniRMMAgent" -Action $action -Trigger $trigger -Principal $principal -Force
    Start-ScheduledTask -TaskName "MiniRMMAgent"
    
+   
+   
    ```
 
 2. **Cara Kerja & Verifikasi:**
@@ -279,6 +301,8 @@ Agar skrip agen tidak memenuhi bilah tugas (*taskbar*) pengguna klien dan tidak 
    Stop-ScheduledTask -TaskName "MiniRMMAgent"
    Unregister-ScheduledTask -TaskName "MiniRMMAgent" -Confirm:$false
    
+   
+   
    ```
 
 ## 🧪 Simulasi Multi-Perangkat (Laptop Utama + PC Klien / Mesin Virtual)
@@ -292,12 +316,16 @@ Di **Laptop Utama**, jalankan server dengan binding `0.0.0.0` agar dapat menerim
 ```
 python -m uvicorn server.main:app --host 0.0.0.0 --port 8000
 
+
+
 ```
 
 Cari alamat IPv4 lokal Laptop Utama menggunakan perintah `ipconfig` (Windows) atau `ip addr` (Linux), misalnya `192.168.1.30`. Kemudian buka **PowerShell Administrator** di Laptop Utama dan izinkan koneksi masuk pada port `8000`:
 
 ```
 New-NetFirewallRule -DisplayName "Mini RMM Server" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow
+
+
 
 ```
 
@@ -310,6 +338,8 @@ New-NetFirewallRule -DisplayName "Mini RMM Server" -Direction Inbound -LocalPort
    ```
    python -m pip install psutil requests python-dotenv
    
+   
+   
    ```
 
 3. Buat berkas `.env` di folder proyek PC Klien (sejajar dengan folder `agent/`) dengan isi sebagai berikut (`GEMINI_API_KEY` tidak diperlukan di sisi klien):
@@ -318,6 +348,8 @@ New-NetFirewallRule -DisplayName "Mini RMM Server" -Direction Inbound -LocalPort
    RMM_SERVER_URL=http://192.168.1.30:8000
    RMM_API_KEY=tempel_kunci_rmm_yang_sama_persis_dengan_server_utama
    
+   
+   
    ```
 
 4. Jalankan agen menggunakan **Administrator: Command Prompt / PowerShell** (atau daftarkan ke Task Scheduler):
@@ -325,6 +357,8 @@ New-NetFirewallRule -DisplayName "Mini RMM Server" -Direction Inbound -LocalPort
    ```
    cd /d D:\mini-rmm-console-main
    python agent/agent.py
+   
+   
    
    ```
 
@@ -335,6 +369,40 @@ New-NetFirewallRule -DisplayName "Mini RMM Server" -Direction Inbound -LocalPort
 2. Pilih salah satu perangkat, lalu klik **Cek Proses Teratas** atau **Flush DNS** untuk melihat keluaran terminal langsung.
 
 3. Untuk menguji **AI Log Interpreter**, jalankan agen tanpa hak akses Administrator/root lalu klik **Restart Print Spooler**. Perintah akan gagal dengan pesan *Access Denied*, memunculkan tombol **"Analisis Galat dengan AI"** yang akan memberikan penjelasan penyebab dan langkah perbaikan dari Gemini API.
+
+## 🗺️ Roadmap Pengembangan Sistem (Future Improvements)
+
+Untuk meningkatkan kapabilitas sistem agar semakin mendekati standar operasional tim infrastruktur perusahaan (*enterprise-ready*), rencana pengembangan lanjutan dibagi ke dalam enam tahapan berikut:
+
+### Tahap 1: Peningkatan Pemantauan, Manajemen Inventaris, & Peringatan Dini
+* **Manajemen Perangkat & Inventaris Perangkat Keras:** Menambahkan tombol hapus perangkat pada kartu dasbor untuk membersihkan entri lama, sekaligus memperluas telemetri dengan informasi tipe prosesor, total kapasitas memori fisik, dan durasi nyala sistem (*uptime*).
+* **Grafik Tren Metrik:** Menyimpan sampel riwayat penggunaan CPU dan RAM beberapa jam terakhir di SQLite untuk ditampilkan dalam grafik garis ringan agar teknisi dapat memantau pola lonjakan beban kinerja.
+* **Notifikasi Peringatan Otomatis:** Menghubungkan server ke Telegram Bot atau Discord Webhook untuk mengirimkan pesan peringatan seketika saat perangkat berubah menjadi luring atau sisa ruang penyimpanan turun di bawah 10 persen.
+
+### Tahap 2: Perluasan Aksi Helpdesk & Otomasi Pemeliharaan
+* **Penambahan Daftar Izin Perintah:** Memperkaya tombol aksi cepat dengan tugas pemeliharaan harian lainnya, seperti penghapusan berkas sementara sistem, pemeriksaan status layanan sistem operasi tertentu, serta pembaruan kebijakan jaringan.
+* **Eksekusi Perintah Massal & Terjadwal:** Memungkinkan administrator mengirim satu perintah pemeliharaan ke seluruh perangkat aktif secara bersamaan atau menjadwalkannya secara rutin di luar jam operasional kantor.
+* **Ekspor Laporan Audit:** Menyediakan tombol unduh riwayat eksekusi perintah dalam format CSV atau PDF untuk mempermudah pelaporan kinerja bulanan tim IT Support.
+
+### Tahap 3: Peningkatan Keamanan & Arsitektur Waktu Nyata
+* **Komunikasi Waktu Nyata Berbasis WebSocket:** Mengganti mekanisme pengambilan data berkala setiap 5 detik dengan jalur WebSocket dua arah agar status perangkat dan hasil terminal muncul seketika tanpa jeda.
+* **Enkripsi Lalu Lintas HTTPS:** Menambahkan lapisan *reverse proxy* menggunakan Nginx atau Caddy lengkap dengan sertifikat SSL agar pertukaran kunci API dan data telemetri terenkripsi saat digunakan lintas jaringan.
+* **Kontrol Akses Berbasis Peran (RBAC):** Memisahkan akun dasbor antara operator pemantau yang hanya memiliki izin baca dan administrator yang berwenang mengeksekusi perintah jarak jauh.
+
+### Tahap 4: Otomasi *Self-Healing*, *Wake-on-LAN*, & Inventaris Perangkat Lunak
+* **Aturan Pemulihan Mandiri (*Auto-Remediation*):** Mengatur pemicu otomatis pada server agar langsung mengirimkan perintah pemeliharaan terdaftar ketika suatu indikator melewati batas kritis—misalnya otomatis menjalankan pembersihan memori atau memulai ulang layanan yang berhenti mendadak tanpa menunggu intervensi manual teknisi.
+* **Inventaris Aplikasi & Pemantauan Pembaruan (*Patch Visibility*):** Memperluas tugas agen untuk memindai daftar perangkat lunak yang terpasang beserta versi dan pembaruan sistem operasi yang tertunda (melalui `winget` di Windows atau `apt` di Linux) sehingga tim IT dapat memantau kepatuhan versi aplikasi dari satu layar.
+* **Fitur *Wake-on-LAN* (WoL):** Menambahkan tombol pada kartu perangkat yang berstatus luring untuk mengirimkan *magic packet* melalui jaringan lokal guna menyalakan komputer klien dari jarak jauh saat dibutuhkan pemeliharaan di luar jam kerja.
+
+### Tahap 5: Diagnostik AI Kontekstual & Pengumpul Log Sistem Aman
+* **Asisten Diagnostik Berbasis Riwayat Perangkat:** Mengembangkan integrasi Gemini AI agar tidak hanya membaca satu pesan galat tunggal, melainkan menganalisis korelasi antara tren lonjakan CPU/RAM beberapa jam terakhir dengan riwayat eksekusi perintah perangkat tersebut untuk merekomendasikan langkah penanganan paling akurat.
+* **Pengumpul Log Sistem Terbatas (*Whitelisted Event Log Fetcher*):** Menambahkan aksi aman bagi agen untuk menarik sejumlah baris log kesalahan terbaru dari *Windows Event Viewer* (kategori *Critical/Error*) atau `/var/log/syslog` ke penampil terminal dasbor agar teknisi dapat memeriksa akar kerusakan aplikasi tanpa perlu mengambil alih layar pengguna.
+* **Pembuatan Tiket Insiden Otomatis:** Menghasilkan daftar tiket insiden ringan secara otomatis di dasbor setiap kali perangkat terputus mendadak atau kapasitas penyimpanan kritis, lengkap dengan draf ringkasan masalah dari AI.
+
+### Tahap 6: Kemasan Distribusi Skala Kantor & Manajemen Multi-Divisi
+* **Pengelompokan Aset Berdasarkan Divisi atau Cabang (*Tagging*):** Menambahkan label departemen pada setiap perangkat klien (seperti `Keuangan`, `Operasional`, `Gudang`, atau `Lantai 2`) beserta fitur penyaringan dan pencarian cepat di halaman dasbor.
+* **Kompilasi Agen Mandiri (*Standalone `.exe` Installer*):** Mengemas skrip `agent.py` menggunakan *PyInstaller* menjadi satu berkas program `.exe` mandiri yang sudah memuat konfigurasi server dan otomatis mendaftarkan layanan latar belakang ke sistem operasi, sehingga teknisi tidak perlu lagi memasang Python secara manual di setiap komputer klien baru.
+* **Paket Deployment *Docker Compose*:** Membungkus server FastAPI, penyimpanan basis data, dan lapisan keamanan *reverse proxy* ke dalam satu konfigurasi `docker-compose.yml` agar server pusat dapat dijalankan di server Linux kantor atau *homelab* mana pun hanya dengan satu perintah.
 
 ## ❓ FAQ & Troubleshooting (Pemecahan Masalah)
 
