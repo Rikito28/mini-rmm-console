@@ -11,6 +11,8 @@ const state = {
   selectedLogId: null,
   followLatestLog: true,
   filterLogsByDevice: false,
+  aiAnalyses: {},
+  analyzingLogId: null,
   pollTimer: null,
   isFetching: false,
 };
@@ -28,6 +30,11 @@ const els = {
   terminalOutput: document.getElementById("terminal-output"),
   terminalMeta: document.getElementById("terminal-meta"),
   terminalStatusBadge: document.getElementById("terminal-status-badge"),
+  btnAnalyzeAi: document.getElementById("btn-analyze-ai"),
+  btnAnalyzeAiLabel: document.getElementById("btn-analyze-ai-label"),
+  aiAnalysisPanel: document.getElementById("ai-analysis-panel"),
+  aiAnalysisMeta: document.getElementById("ai-analysis-meta"),
+  aiAnalysisContent: document.getElementById("ai-analysis-content"),
   btnCopyTerminal: document.getElementById("btn-copy-terminal"),
   auditLogsTbody: document.getElementById("audit-logs-tbody"),
   toggleFilterDevice: document.getElementById("toggle-filter-device"),
@@ -331,10 +338,58 @@ function renderSelectedDevicePanel() {
   `;
 }
 
+function formatAiAnalysisHtml(rawText) {
+  const escaped = escapeHtml(rawText || "");
+  return escaped
+    .split(/\r?\n/)
+    .map((line) => {
+      const formatted = line
+        .replace(/\*\*(.+?)\*\*/g, '<strong class="font-semibold text-white">$1</strong>')
+        .replace(/`([^`]+)`/g, '<code class="rounded bg-slate-900 px-1.5 py-0.5 font-mono text-xs text-violet-200">$1</code>');
+      if (!formatted.trim()) {
+        return '<div class="h-1.5"></div>';
+      }
+      return `<p>${formatted}</p>`;
+    })
+    .join("");
+}
+
+function renderAiAnalysisPanel(activeLog) {
+  if (!activeLog || !activeLog.is_error) {
+    els.btnAnalyzeAi.classList.add("hidden");
+    els.aiAnalysisPanel.classList.add("hidden");
+    return;
+  }
+
+  els.btnAnalyzeAi.classList.remove("hidden");
+  const isAnalyzing = state.analyzingLogId === activeLog.id;
+  els.btnAnalyzeAi.disabled = isAnalyzing;
+  els.btnAnalyzeAiLabel.textContent = isAnalyzing
+    ? "Menganalisis..."
+    : "Analisis Galat dengan AI";
+
+  const cached = state.aiAnalyses[activeLog.id];
+  if (!cached) {
+    els.aiAnalysisPanel.classList.add("hidden");
+    return;
+  }
+
+  els.aiAnalysisPanel.classList.remove("hidden");
+  if (cached.error) {
+    els.aiAnalysisMeta.textContent = `Audit #${activeLog.id} • Gagal`;
+    els.aiAnalysisContent.innerHTML = `<p class="text-rose-300">${escapeHtml(cached.error)}</p>`;
+    return;
+  }
+
+  els.aiAnalysisMeta.textContent = `Audit #${activeLog.id} • ${cached.command_key} • Model: ${cached.model}`;
+  els.aiAnalysisContent.innerHTML = formatAiAnalysisHtml(cached.analysis);
+}
+
 function renderTerminalAndLogs() {
   if (state.logs.length === 0) {
     els.terminalMeta.textContent = "Menunggu hasil eksekusi...";
     els.terminalStatusBadge.classList.add("hidden");
+    renderAiAnalysisPanel(null);
     els.terminalOutput.className =
       "max-h-80 min-h-[11rem] overflow-auto p-4 font-mono text-xs leading-relaxed text-slate-400 whitespace-pre-wrap break-words";
     els.terminalOutput.textContent =
@@ -372,6 +427,7 @@ function renderTerminalAndLogs() {
       "max-h-80 min-h-[11rem] overflow-auto p-4 font-mono text-xs leading-relaxed text-emerald-300 whitespace-pre-wrap break-words";
   }
   els.terminalOutput.textContent = activeLog.output || "(Tidak ada output)";
+  renderAiAnalysisPanel(activeLog);
 
   els.auditLogsTbody.innerHTML = state.logs
     .map((log) => {
@@ -492,12 +548,47 @@ async function sendQuickCommand(commandKey) {
   }
 }
 
+async function analyzeSelectedErrorLog() {
+  const activeLog = state.logs.find((l) => l.id === state.selectedLogId);
+  if (!activeLog || !activeLog.is_error) return;
+
+  state.analyzingLogId = activeLog.id;
+  renderAiAnalysisPanel(activeLog);
+
+  try {
+    const result = await apiFetch("/api/analyze-log", {
+      method: "POST",
+      body: JSON.stringify({
+        command_key: activeLog.command_key,
+        error_output: activeLog.output || "(Output galat kosong)",
+      }),
+    });
+    state.aiAnalyses[activeLog.id] = {
+      command_key: result.command_key,
+      model: result.model,
+      analysis: result.analysis,
+    };
+  } catch (err) {
+    state.aiAnalyses[activeLog.id] = {
+      error: `Gagal menganalisis log: ${err.message}`,
+    };
+  } finally {
+    state.analyzingLogId = null;
+    const currentLog = state.logs.find((l) => l.id === state.selectedLogId);
+    renderAiAnalysisPanel(currentLog || null);
+  }
+}
+
 function bindEvents() {
   els.quickActionButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const commandKey = btn.getAttribute("data-command");
       if (commandKey) sendQuickCommand(commandKey);
     });
+  });
+
+  els.btnAnalyzeAi.addEventListener("click", () => {
+    analyzeSelectedErrorLog();
   });
 
   els.toggleFilterDevice.addEventListener("change", (e) => {

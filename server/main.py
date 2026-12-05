@@ -12,10 +12,13 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Security, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import APIKeyHeader
 from fastapi.staticfiles import StaticFiles
+from google import genai
 
 try:
     from server.database import DB_PATH, get_connection, init_db
     from server.models import (
+        AnalyzeLogRequest,
+        AnalyzeLogResponse,
         AuditLogResponse,
         CommandCreateRequest,
         CommandResponse,
@@ -28,6 +31,8 @@ try:
 except ImportError:
     from database import DB_PATH, get_connection, init_db
     from models import (
+        AnalyzeLogRequest,
+        AnalyzeLogResponse,
         AuditLogResponse,
         CommandCreateRequest,
         CommandResponse,
@@ -41,6 +46,7 @@ except ImportError:
 load_dotenv()
 
 OFFLINE_TIMEOUT_SECONDS = 30
+GEMINI_MODEL_NAME = "gemini-2.5-flash"
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
@@ -401,6 +407,62 @@ def list_audit_logs(
         )
         for row in rows
     ]
+
+
+@app.post("/api/analyze-log", response_model=AnalyzeLogResponse)
+def analyze_error_log(
+    payload: AnalyzeLogRequest,
+    _api_key: str = Depends(verify_api_key),
+):
+    """Analyze a failed command log using Google Gemini API (gemini-2.5-flash)."""
+    command_key = payload.command_key.strip()
+    error_output = payload.error_output.strip()
+    if not command_key or not error_output:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="command_key and error_output cannot be empty.",
+        )
+
+    gemini_api_key = os.getenv("GEMINI_API_KEY", "").strip()
+    if not gemini_api_key or gemini_api_key == "your-google-gemini-api-key-here":
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="GEMINI_API_KEY is not configured on the server.",
+        )
+
+    prompt = (
+        "Anda adalah asisten Senior IT Support / System Administrator.\n"
+        "Analisis kegagalan eksekusi perintah RMM berikut dan berikan jawaban "
+        "dalam bahasa Indonesia yang ringkas, jelas, dan langsung dapat ditindaklanjuti.\n\n"
+        f"Command Key: {command_key}\n"
+        f"Output / Pesan Galat:\n{error_output}\n\n"
+        "Format jawaban:\n"
+        "1. Akar Penyebab Galat: (jelaskan penyebab utama secara singkat)\n"
+        "2. Langkah Perbaikan Praktis: (poin-poin langkah konkret bagi staf IT Support)"
+    )
+
+    try:
+        client = genai.Client(api_key=gemini_api_key)
+        response = client.models.generate_content(
+            model=GEMINI_MODEL_NAME,
+            contents=prompt,
+        )
+        analysis_text = (response.text or "").strip()
+        if not analysis_text:
+            raise ValueError("Empty response returned by Gemini API.")
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Failed to analyze log with Gemini API: {exc}",
+        ) from exc
+
+    return AnalyzeLogResponse(
+        command_key=command_key,
+        model=GEMINI_MODEL_NAME,
+        analysis=analysis_text,
+    )
 
 
 DASHBOARD_DIR = Path(__file__).resolve().parent.parent / "dashboard"

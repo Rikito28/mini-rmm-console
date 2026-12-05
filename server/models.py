@@ -87,3 +87,18 @@ class AuditLogResponse(BaseModel):
     output: str
     is_error: bool
     executed_at: str
+
+
+class AnalyzeLogRequest(BaseModel):
+    """Payload sent by the dashboard to request AI error analysis."""
+
+    command_key: str = Field(..., min_length=1)
+    error_output: str = Field(..., min_length=1)
+
+
+class AnalyzeLogResponse(BaseModel):
+    """AI-generated root cause and remediation guidance for an error log."""
+
+    command_key: str
+    model: str
+    analysis: str
