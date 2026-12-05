@@ -15,7 +15,7 @@ Dalam operasional IT skala menengah hingga besar, teknisi tidak dapat memeriksa 
                   v
 +-----------------------------------+       +---------------------------+
 |        Central RMM Server         | ----> |   Google Gemini API       |
-|         (Python FastAPI)          | <---- |   (gemini-2.5-flash)      |
+|         (Python FastAPI)          | <---- | (gemini-3.5-flash-lite)   |
 +-----------------+-----------------+       +---------------------------+
                   |
                   v
@@ -65,7 +65,7 @@ Dalam operasional IT skala menengah hingga besar, teknisi tidak dapat memeriksa 
 
   * Saat hasil perintah berstatus gagal (`is_error = true`), tombol **"Analisis Galat dengan AI"** muncul di panel terminal.
 
-  * Endpoint `POST /api/analyze-log` memanggil model `gemini-2.5-flash` melalui SDK `google-genai` untuk menghasilkan analisis **akar penyebab galat** dan **langkah perbaikan praktis** dalam bahasa Indonesia yang ringkas.
+  * Endpoint `POST /api/analyze-log` memanggil model `gemini-3.5-flash-lite` melalui SDK `google-genai` untuk menghasilkan analisis **akar penyebab galat** dan **langkah perbaikan praktis** dalam bahasa Indonesia yang ringkas.
 
 * **Ketahanan Jaringan Agen:**
 
@@ -133,19 +133,19 @@ Database terbentuk otomatis saat server FastAPI dimulai melalui `init_db()`:
 | `POST` | `/api/commands/{command_id}/result` | `X-API-Key` | Menerima hasil eksekusi agen, memperbarui status perintah, dan mencatat ke `audit_logs`. | 
 | `GET` | `/api/devices` | `X-API-Key` | Mengambil daftar perangkat dan menandai `Offline` otomatis jika `last_seen > 30 detik`. | 
 | `GET` | `/api/logs` | `X-API-Key` | Mengambil riwayat eksekusi terbaru dari `audit_logs` (opsional `?limit=` & `?device_id=`). | 
-| `POST` | `/api/analyze-log` | `X-API-Key` | Menganalisis log galat menggunakan Google Gemini (`gemini-2.5-flash`). | 
+| `POST` | `/api/analyze-log` | `X-API-Key` | Menganalisis log galat menggunakan Google Gemini (`gemini-3.5-flash-lite`). | 
 
 ## 🚀 Panduan Instalasi & Konfigurasi Lengkap
 
 ### 1. Prasyarat
 
-* Python **3.10+** (disarankan Python 3.11)
+* Python **3.10+** (disarankan Python 3.11 atau 3.12). Saat menginstal Python di Windows, pastikan mencentang opsi **Add python.exe to PATH**.
 
-* Koneksi internet untuk mengunduh dependensi dan mengakses Google Gemini API
+* Koneksi internet untuk mengunduh dependensi dan mengakses Google Gemini API.
 
-### 2. Siapkan Virtual Environment & Instal Dependensi
+### 2. Siapkan Virtual Environment & Instal Dependensi (Di Server Utama)
 
-Buka terminal pada direktori proyek:
+Buka terminal pada direktori utama proyek:
 
 **Windows (PowerShell):**
 
@@ -155,6 +155,8 @@ python -m venv venv
 pip install -r requirements.txt
 
 ```
+
+*(Catatan: Jika muncul galat `ExecutionPolicy` saat mengaktifkan `venv`, jalankan `Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope Process` terlebih dahulu. Pastikan awalan `(venv)` muncul di baris prompt terminal).*
 
 **Linux / macOS:**
 
@@ -178,11 +180,11 @@ python -c "import secrets; print(secrets.token_hex(32))"
 
 ```
 
-Salin hasil keluaran terminal tersebut (contoh: `a9f4c2e8...`). Pastikan token yang sama persis digunakan di sisi server maupun di setiap agen yang terhubung.
+Salin hasil keluaran terminal tersebut (contoh: `a9f4c2e8...`). **Penting:** Nilai `RMM_API_KEY` yang sama persis wajib digunakan di server pusat maupun di seluruh perangkat klien yang terhubung.
 
 #### B. Mendapatkan `GEMINI_API_KEY` (Gratis via Google AI Studio)
 
-Kunci ini digunakan oleh fitur **AI Log Interpreter** untuk menerjemahkan log galat terminal menggunakan model `gemini-2.5-flash` pada paket gratis Google AI Studio:
+Kunci ini digunakan oleh fitur **AI Log Interpreter** untuk menerjemahkan log galat terminal menggunakan model `gemini-3.5-flash-lite` pada paket gratis Google AI Studio (hanya diperlukan di **PC Server Utama**, tidak perlu dimasukkan di PC klien):
 
 1. Kunjungi situs [**Google AI Studio**](https://aistudio.google.com/) dan masuk menggunakan akun Google Anda.
 
@@ -210,7 +212,7 @@ cp .env.example .env
 
 ```
 
-Buka berkas `.env` menggunakan editor teks, lalu isi setiap variabel dengan kunci yang sudah Anda siapkan pada langkah sebelumnya:
+Buka berkas `.env` menggunakan editor teks, lalu isi setiap variabel dengan kunci yang sudah Anda siapkan pada langkah sebelumnya (pastikan tidak ada spasi berlebih dan nama berkas tepat `.env`, bukan `.env.txt`):
 
 ```
 # Alamat URL Central RMM Server (gunakan 127.0.0.1 jika agen berjalan di komputer yang sama)
@@ -229,15 +231,15 @@ GEMINI_API_KEY=AIzaSy_tempel_kunci_gemini_api_anda_di_sini
 Pastikan virtual environment (`venv`) sudah aktif, lalu jalankan server pusat:
 
 ```
-uvicorn server.main:app --host 127.0.0.1 --port 8000 --reload
+python -m uvicorn server.main:app --host 127.0.0.1 --port 8000 --reload
 
 ```
 
 Buka peramban dan akses `http://127.0.0.1:8000`. Saat pertama kali membuka antarmuka dasbor, klik tombol **Set API Key** dan masukkan nilai `RMM_API_KEY` yang sama dengan berkas `.env`.
 
-### 6. Jalankan Endpoint Agent
+### 6. Jalankan Endpoint Agent (Mode Pengujian / Terminal)
 
-Buka terminal kedua (jalankan dengan hak akses **Administrator** di Windows atau `sudo` di Linux apabila ingin menguji perintah pemeliharaan sistem seperti pembersihan cache DNS dan mulai ulang layanan Print Spooler), aktifkan `venv`, lalu jalankan:
+Buka terminal kedua dengan hak akses **Administrator** (Windows) atau `sudo` (Linux) agar perintah pemeliharaan sistem seperti pembersihan cache DNS dan mulai ulang layanan Print Spooler dapat berjalan penuh, aktifkan `venv`, lalu jalankan:
 
 ```
 python agent/agent.py
@@ -246,67 +248,138 @@ python agent/agent.py
 
 Dalam waktu maksimal 10 detik, perangkat akan muncul otomatis pada daftar perangkat di dasbor dengan indikator status **Online**.
 
-## 🧪 Simulasi Multi-Perangkat (Laptop Utama + Mesin Virtual)
+## 👻 Menjalankan Agen di Latar Belakang Tanpa Jendela Terminal (Production-Style)
 
-Untuk mensimulasikan pengelolaan banyak perangkat dalam satu jaringan lokal (misalnya **Laptop Utama sebagai Server + Agen #1** dan **VM Linux/Windows atau laptop kedua sebagai Agen #2**):
+Agar skrip agen tidak memenuhi bilah tugas (*taskbar*) pengguna klien dan tidak tertutup secara tidak sengaja saat jendela CMD/PowerShell diklik, daftarkan `agent.py` ke **Windows Task Scheduler** menggunakan `pythonw.exe`. Berbeda dengan `python.exe`, program `pythonw.exe` mengeksekusi skrip Python secara tersembunyi di latar belakang.
 
-### Langkah 1 — Jalankan Server agar Terbuka di Jaringan Lokal
-
-Di **Laptop Utama**, jalankan server dengan binding `0.0.0.0` agar dapat menerima koneksi dari VM atau perangkat lain di Wi-Fi/LAN:
-
-```
-uvicorn server.main:app --host 0.0.0.0 --port 8000
-
-```
-
-Cari alamat IP lokal Laptop Utama (contoh: `192.168.1.30`):
-
-* Windows: `ipconfig` (lihat IPv4 Address pada adapter Wi-Fi / LAN atau adapter Host-Only VM)
-
-* Linux: `ip addr`
-
-> **Catatan Firewall:** Pastikan port `8000` (TCP inbound) diizinkan pada Windows Defender Firewall / `ufw` di laptop utama agar agen dari VM dapat mengakses server.
-
-### Langkah 2 — Jalankan Agen #1 di Laptop Utama
-
-Pada terminal lain di **Laptop Utama**, pastikan `.env` memiliki `RMM_SERVER_URL=http://127.0.0.1:8000` dan `RMM_API_KEY` yang sesuai, lalu jalankan:
-
-```
-python agent/agent.py
-
-```
-
-### Langkah 3 — Jalankan Agen #2 di Mesin Virtual (VirtualBox / VMware / WSL / Perangkat Kedua)
-
-1. Gunakan mode jaringan **Bridged Adapter** atau **Host-Only / NAT** yang dapat menjangkau IP Laptop Utama (`192.168.1.30`).
-
-2. Salin folder `agent/` dan berkas `requirements.txt` ke VM, lalu instal dependensi agen (`pip install psutil requests python-dotenv`).
-
-3. Atur variabel lingkungan di VM agar mengarah ke IP Laptop Utama (ganti IP sesuai milik Anda):
-   **Linux VM:**
+1. **Daftarkan Tugas Otomatis saat Startup (Jalankan di PowerShell Administrator pada PC Klien):**
+   *(Sesuaikan jalur `-WorkingDirectory` dengan lokasi folder proyek pada PC klien).*
 
    ```
-   export RMM_SERVER_URL="http://192.168.1.30:8000"
-   export RMM_API_KEY="tempel_hasil_token_acak_64_karakter_di_sini"
-   python3 agent/agent.py
+   $pythonwPath = (Get-Command pythonw).Source
+   $action = New-ScheduledTaskAction -Execute $pythonwPath -Argument "agent\agent.py" -WorkingDirectory "D:\mini-rmm-console-main"
+   $trigger = New-ScheduledTaskTrigger -AtStartup
+   $principal = New-ScheduledTaskPrincipal -UserId "SYSTEM" -LogonType ServiceAccount -RunLevel Highest
+   Register-ScheduledTask -TaskName "MiniRMMAgent" -Action $action -Trigger $trigger -Principal $principal -Force
+   Start-ScheduledTask -TaskName "MiniRMMAgent"
    
    ```
 
-   **Windows VM (PowerShell):**
+2. **Cara Kerja & Verifikasi:**
+
+   * Anda **tidak perlu lagi** melakukan *double-click* pada berkas `agent.py` atau membuka CMD. Agen akan langsung berjalan otomatis setiap kali Windows menyala dengan hak akses tertinggi (`SYSTEM`) tanpa memunculkan jendela apa pun di layar.
+
+   * Konsumsi sumber daya sangat ringan (sekitar **15–30 MB RAM** dan **\~0% CPU** saat jeda 10 detik) sehingga tidak mengganggu aktivitas pengguna klien.
+
+   * Anda dapat memantau status layanan ini melalui aplikasi **Task Scheduler** (cari tugas bernama `MiniRMMAgent`) atau melalui tab **Details** di **Task Manager** (`pythonw.exe`).
+
+3. **Menghapus Layanan Latar Belakang (Jika Tidak Diperlukan):**
 
    ```
-   $env:RMM_SERVER_URL = "http://192.168.1.30:8000"
-   $env:RMM_API_KEY = "tempel_hasil_token_acak_64_karakter_di_sini"
+   Stop-ScheduledTask -TaskName "MiniRMMAgent"
+   Unregister-ScheduledTask -TaskName "MiniRMMAgent" -Confirm:$false
+   
+   ```
+
+## 🧪 Simulasi Multi-Perangkat (Laptop Utama + PC Klien / Mesin Virtual)
+
+Untuk mensimulasikan pengelolaan banyak perangkat dalam satu jaringan Wi-Fi/LAN lokal (misalnya **Laptop Utama sebagai Server + Agen #1** dan **Laptop Kedua / VM sebagai Agen #2**):
+
+### Langkah 1 — Jalankan Server agar Terbuka di Jaringan Lokal & Izinkan Firewall
+
+Di **Laptop Utama**, jalankan server dengan binding `0.0.0.0` agar dapat menerima koneksi dari perangkat lain:
+
+```
+python -m uvicorn server.main:app --host 0.0.0.0 --port 8000
+
+```
+
+Cari alamat IPv4 lokal Laptop Utama menggunakan perintah `ipconfig` (Windows) atau `ip addr` (Linux), misalnya `192.168.1.30`. Kemudian buka **PowerShell Administrator** di Laptop Utama dan izinkan koneksi masuk pada port `8000`:
+
+```
+New-NetFirewallRule -DisplayName "Mini RMM Server" -Direction Inbound -LocalPort 8000 -Protocol TCP -Action Allow
+
+```
+
+### Langkah 2 — Siapkan dan Jalankan Agen #2 di PC Klien / Mesin Virtual
+
+1. Salin folder `agent/` dan berkas `requirements.txt` ke PC Klien (atau kloning repositori dari GitHub).
+
+2. Instal dependensi khusus agen di terminal PC Klien:
+
+   ```
+   python -m pip install psutil requests python-dotenv
+   
+   ```
+
+3. Buat berkas `.env` di folder proyek PC Klien (sejajar dengan folder `agent/`) dengan isi sebagai berikut (`GEMINI_API_KEY` tidak diperlukan di sisi klien):
+
+   ```
+   RMM_SERVER_URL=http://192.168.1.30:8000
+   RMM_API_KEY=tempel_kunci_rmm_yang_sama_persis_dengan_server_utama
+   
+   ```
+
+4. Jalankan agen menggunakan **Administrator: Command Prompt / PowerShell** (atau daftarkan ke Task Scheduler):
+
+   ```
+   cd /d D:\mini-rmm-console-main
    python agent/agent.py
    
    ```
 
-### Langkah 4 — Uji Coba & Simulasi AI Log Interpreter
+### Langkah 3 — Uji Coba Fitur & AI Log Interpreter
 
-1. Buka `http://127.0.0.1:8000` di browser Laptop Utama. Kedua perangkat (**Host** dan **VM**) akan tampil secara bersamaan dengan metrik CPU, RAM, dan sisa disk masing-masing.
+1. Buka `http://127.0.0.1:8000` di peramban Laptop Utama. Kedua perangkat akan tampil bersamaan dengan indikator hijau **Online**.
 
 2. Pilih salah satu perangkat, lalu klik **Cek Proses Teratas** atau **Flush DNS** untuk melihat keluaran terminal langsung.
 
-3. Untuk menguji fitur **AI Log Interpreter**, picu skenario gagal (misalnya menjalankan **Restart Print Spooler** saat agen berjalan tanpa hak akses Administrator/root sehingga muncul *Access Denied / Permission Denied*), lalu klik tombol **"Analisis Galat dengan AI"** pada panel terminal untuk melihat analisis penyebab dan langkah perbaikannya.
+3. Untuk menguji **AI Log Interpreter**, jalankan agen tanpa hak akses Administrator/root lalu klik **Restart Print Spooler**. Perintah akan gagal dengan pesan *Access Denied*, memunculkan tombol **"Analisis Galat dengan AI"** yang akan memberikan penjelasan penyebab dan langkah perbaikan dari Gemini API.
 
-4. Matikan salah satu agen (`Ctrl+C`) dan tunggu > 30 detik; status perangkat tersebut di dashboard otomatis berubah menjadi **Offline**.
+## ❓ FAQ & Troubleshooting (Pemecahan Masalah)
+
+### 1. Instalasi & Lingkungan Python
+
+* **T: Mengapa muncul galat `'uvicorn' is not recognized` atau `'pip' is not recognized` di terminal?**
+
+  * **J:** Untuk `uvicorn`, pastikan lingkungan virtual (`venv`) sudah diaktifkan (`.\venv\Scripts\Activate.ps1`) hingga muncul penanda `(venv)` di awal baris prompt, atau jalankan melalui modul Python menggunakan `python -m uvicorn ...`. Untuk `pip` di PC klien, pastikan Python sudah terpasang dengan opsi *Add to PATH* atau panggil melalui `python -m pip install psutil requests python-dotenv` (perhatikan huruf `s` pada `requests`).
+
+* **T: Mengapa perintah `cd D:\folder-proyek` di Command Prompt (CMD) tidak memindahkan posisi direktori?**
+
+  * **J:** Pada Windows Command Prompt (`cmd.exe`), perpindahan antarpartisi drive membutuhkan parameter `/d`. Gunakan perintah `cd /d D:\mini-rmm-console-main` agar posisi aktif langsung berpindah dari `C:\` ke drive `D:`.
+
+* **T: Mengapa berkas `.env` yang saya buat lewat Notepad tidak terbaca oleh server atau agen?**
+
+  * **J:** Windows Notepad sering menambahkan ekstensi tersembunyi `.txt` sehingga nama berkas berubah menjadi `.env.txt`. Jalankan perintah `dir /b` di terminal untuk memeriksa nama asli berkas; jika bernama `.env.txt`, ubah namanya melalui terminal dengan perintah `ren .env.txt .env`.
+
+* **T: Mengapa folder `venv/` dan berkas `server/rmm.db` tidak ikut terunggah saat melakukan `git push` ke GitHub?**
+
+  * **J:** Hal tersebut memang disengaja melalui berkas `.gitignore`. Folder `venv/` berukuran besar dan terikat pada sistem operasi lokal, sedangkan `rmm.db` berisi data jaringan lokal sementara dan akan otomatis dibuat ulang oleh `server/database.py` saat server pertama kali dijalankan.
+
+### 2. Autentikasi, Jaringan, & Koneksi Klien
+
+* **T: Agen di PC klien berjalan, tetapi muncul peringatan `401 Client Error: Unauthorized`. Apa penyebabnya?**
+
+  * **J:** Nilai `RMM_API_KEY` di berkas `.env` PC klien belum diisi atau tidak sama persis dengan `RMM_API_KEY` yang ada di server pusat. Pastikan kedua berkas `.env` memiliki token yang identik tanpa spasi tambahan, lalu mulai ulang skrip agen.
+
+* **T: Agen di PC klien memunculkan pesan `Connection refused` atau `ConnectTimeout` saat menghubungi IP server.**
+
+  * **J:** Periksa tiga hal berikut: (1) Server pusat harus dijalankan menggunakan `--host 0.0.0.0`, bukan `127.0.0.1`; (2) Kedua perangkat harus terhubung ke jaringan Wi-Fi/LAN yang sama; (3) Port `8000` (TCP Inbound) harus diizinkan pada Windows Defender Firewall di laptop server.
+
+* **T: Mengapa IP lokal laptop server berubah setelah pindah jaringan Wi-Fi atau restart router?**
+
+  * **J:** Router rumahan menggunakan DHCP yang memberikan alamat IP dinamis. Periksa kembali IP terbaru laptop server menggunakan perintah `ipconfig`, lalu perbarui variabel `RMM_SERVER_URL` pada berkas `.env` di PC klien.
+
+### 3. Operasional Dashboard, Perintah, & AI Log Interpreter
+
+* **T: Mengapa muncul perangkat bernama `PC-IT-01` dengan status `Offline` padahal saya tidak menjalankannya, dan mengapa laptop server sendiri belum muncul?**
+
+  * **J:** `PC-IT-01` (`dev-001`) adalah data contoh (*dummy*) bawaan saat database SQLite diinisialisasi. Sementara itu, menjalankan `uvicorn` hanya mengaktifkan layanan server pusat; jalankan juga `python agent/agent.py` di laptop server apabila ingin memantau laptop utama di dasbor. Untuk membersihkan data contoh `PC-IT-01`, hentikan server lalu hapus berkas `server/rmm.db` sebelum menjalankan ulang server.
+
+* **T: Mengapa perintah `Restart Print Spooler` atau `Flush DNS` gagal dengan pesan *Access Denied* / *Permission Denied*?**
+
+  * **J:** Pembersihan cache DNS tingkat sistem dan pengaturan layanan sistem operasi membutuhkan hak akses tertinggi. Pastikan agen dijalankan melalui terminal **Run as Administrator** (Windows), menggunakan `sudo` (Linux), atau didaftarkan melalui **Task Scheduler** dengan akun `SYSTEM`.
+
+* **T: Tombol "Analisis Galat dengan AI" sudah diklik, tetapi muncul pesan kesalahan dari server (seperti `404 NOT_FOUND`).**
+
+  * **J:** Pastikan variabel `GEMINI_API_KEY` di dalam berkas `.env` pada **PC Server Utama** sudah terisi kunci valid dari Google AI Studio, model yang dikonfigurasi di `server/main.py` menggunakan versi yang aktif (`gemini-3.5-flash-lite`), server memiliki koneksi internet aktif, serta tidak ada pembatasan kuota (*rate limit*) sementara.

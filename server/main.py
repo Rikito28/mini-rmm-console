@@ -46,7 +46,7 @@ except ImportError:
 load_dotenv()
 
 OFFLINE_TIMEOUT_SECONDS = 30
-GEMINI_MODEL_NAME = "gemini-2.5-flash"
+GEMINI_MODEL_NAME = "gemini-3.5-flash-lite"
 api_key_header = APIKeyHeader(name="X-API-Key", auto_error=False)
 
 
@@ -414,7 +414,7 @@ def analyze_error_log(
     payload: AnalyzeLogRequest,
     _api_key: str = Depends(verify_api_key),
 ):
-    """Analyze a failed command log using Google Gemini API (gemini-2.5-flash)."""
+    """Analyze a failed command log using Google Gemini API (gemini-3.5-flash-lite)."""
     command_key = payload.command_key.strip()
     error_output = payload.error_output.strip()
     if not command_key or not error_output:
